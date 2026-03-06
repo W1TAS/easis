@@ -159,3 +159,60 @@ def update_word_morphology(word_id, pos):
     with get_db() as conn:
         conn.execute("UPDATE words SET pos=? WHERE id=?", (pos.strip(), word_id))
         conn.commit()
+
+
+def search_corpus(query):
+    """
+    Поиск подстроки по всему корпусу.
+    Ищет в: заголовке текста, содержимом, словоформах и леммах.
+    """
+    q = f"%{query}%"
+    results = []
+
+    with get_db() as conn:
+        # 1. Поиск по содержимому текстов
+        texts = conn.execute(
+            "SELECT id, title, content FROM texts WHERE title LIKE ? OR content LIKE ?",
+            (q, q)
+        ).fetchall()
+
+        for t in texts:
+            content = t["content"]
+            query_lower = query.lower()
+            content_lower = content.lower()
+            occurrences = []
+            start = 0
+            while True:
+                pos = content_lower.find(query_lower, start)
+                if pos == -1:
+                    break
+                ctx_start = max(0, pos - 80)
+                ctx_end = min(len(content), pos + len(query) + 80)
+                snippet = content[ctx_start:ctx_end].replace('\n', ' ')
+                if ctx_start > 0:
+                    snippet = '...' + snippet
+                if ctx_end < len(content):
+                    snippet = snippet + '...'
+                occurrences.append({"position": pos, "snippet": snippet})
+                start = pos + 1
+                if len(occurrences) >= 5:
+                    break
+
+            results.append({
+                "text_id": t["id"],
+                "text_title": t["title"],
+                "occurrences": occurrences,
+                "count": len(occurrences),
+            })
+
+        # 2. Поиск по словоформам и леммам
+        words = conn.execute(
+            """SELECT w.word_form, w.lemma, w.pos, w.frequency, w.text_id, t.title as text_title
+               FROM words w JOIN texts t ON w.text_id = t.id
+               WHERE w.word_form LIKE ? OR w.lemma LIKE ?
+               ORDER BY w.frequency DESC""",
+            (q, q)
+        ).fetchall()
+        word_results = [dict(w) for w in words]
+
+    return results, word_results

@@ -12,7 +12,7 @@ from nlp.processor import (analyze_text, get_statistics, kwic_search,
 from models.database import (init_db, save_text, get_all_texts, get_text,
                               delete_text, get_words_for_text,
                               get_corpus_word_frequencies, get_corpus_stats,
-                              update_word_morphology, get_db)
+                              update_word_morphology, get_db, search_corpus)
 
 app = Flask(__name__)
 app.secret_key = 'corpus-secret-key'
@@ -20,6 +20,10 @@ app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024
 
 UPLOAD_FOLDER = Path(__file__).parent / "uploads"
 UPLOAD_FOLDER.mkdir(exist_ok=True)
+
+# Инициализируем БД при старте приложения (работает и с flask run, и с python app.py)
+with app.app_context():
+    init_db()
 
 
 def extract_text(filepath, ext):
@@ -227,3 +231,13 @@ def not_found(e):
 if __name__ == '__main__':
     init_db()
     app.run(debug=True, host='0.0.0.0', port=5000)
+
+@app.route('/search')
+def search():
+    query = request.args.get('q', '').strip()
+    text_results, word_results = [], []
+    if query:
+        text_results, word_results = search_corpus(query)
+    return render_template('search.html', query=query,
+                           text_results=text_results,
+                           word_results=word_results)

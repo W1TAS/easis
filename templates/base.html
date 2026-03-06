@@ -49,6 +49,12 @@
              href="{{ url_for('idioms') }}">Idioms</a>
         </li>
       </ul>
+      <form class="d-flex me-3" method="GET" action="/search">
+        <input class="form-control form-control-sm me-2" type="search" name="q"
+               placeholder="Search corpus..." style="width:200px"
+               value="{{ request.args.get('q', ) }}">
+        <button class="btn btn-outline-light btn-sm" type="submit">Search</button>
+      </form>
       <span class="navbar-text text-secondary small">EN · Music · Variant 21</span>
     </div>
   </div>
