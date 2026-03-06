@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}KWIC Search{% endblock %}
+
+{% block content %}
+<h4 class="mb-3">KWIC — Key Word In Context</h4>
+
+<div class="card mb-4">
+  <div class="card-body">
+    <form method="POST" class="row g-2 align-items-end">
+      <div class="col-sm-3">
+        <label class="form-label small">Keyword</label>
+        <input type="text" name="keyword" class="form-control" value="{{ keyword }}" placeholder="e.g. music" required autofocus>
+      </div>
+      <div class="col-sm-3">
+        <label class="form-label small">Text</label>
+        <select name="text_id" class="form-select">
+          <option value="all">All texts</option>
+          {% for t in texts %}
+          <option value="{{ t.id }}" {% if text_id_sel|string == t.id|string %}selected{% endif %}>{{ t.title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-sm-2">
+        <label class="form-label small">Context (words)</label>
+        <input type="number" name="context_size" class="form-control" min="1" max="15" value="{{ context_size }}">
+      </div>
+      <div class="col-sm-2">
+        <div class="form-check mt-4">
+          <input type="checkbox" name="use_lemma" class="form-check-input" id="useLemma" {% if use_lemma %}checked{% endif %}>
+          <label class="form-check-label small" for="useLemma">Match by lemma</label>
+        </div>
+      </div>
+      <div class="col-sm-2">
+        <button type="submit" class="btn btn-primary w-100">Search</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% if searched %}
+  {% if results %}
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <p class="mb-0 text-muted small">{{ results|length }} occurrence(s) of <strong>"{{ keyword }}"</strong>{% if use_lemma %} (lemma){% endif %}</p>
+    <button class="btn btn-outline-secondary btn-sm" onclick="exportCSV()">Export CSV</button>
+  </div>
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0" id="kwicTable">
+        <thead>
+          <tr>
+            <th style="width:35%;text-align:right">Left context</th>
+            <th style="width:12%;text-align:center">Keyword</th>
+            <th style="width:35%">Right context</th>
+            <th>Text</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for r in results %}
+        <tr style="cursor:pointer" onclick="showSentence(this)" data-sentence="{{ r.sentence|e }}">
+          <td class="kwic-left">{{ r.left }}</td>
+          <td class="kwic-keyword"><mark>{{ r.keyword }}</mark></td>
+          <td class="kwic-right">{{ r.right }}</td>
+          <td class="small text-muted">
+            <a href="{{ url_for('text_view', text_id=r.text_id) }}" onclick="event.stopPropagation()">{{ r.text_title }}</a>
+          </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div id="sentenceBox" class="alert alert-light mt-3 small" style="display:none;font-family:monospace"></div>
+
+  {% else %}
+  <div class="alert alert-secondary">No occurrences of "<strong>{{ keyword }}</strong>" found.</div>
+  {% endif %}
+{% else %}
+<p class="text-muted">Enter a keyword to build a concordance list.</p>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function showSentence(row) {
+  document.querySelectorAll('#kwicTable tr').forEach(r => r.classList.remove('table-active'));
+  row.classList.add('table-active');
+  const box = document.getElementById('sentenceBox');
+  box.innerHTML = row.dataset.sentence.replace(/\b{{ keyword }}\b/gi, m => '<mark>' + m + '</mark>');
+  box.style.display = 'block';
+}
+function exportCSV() {
+  const rows = [...document.querySelectorAll('#kwicTable tbody tr')];
+  const lines = [['Left','Keyword','Right','Text','Sentence']].concat(
+    rows.map(r => {
+      const tds = r.querySelectorAll('td');
+      return [tds[0].textContent.trim(), tds[1].textContent.trim(),
+              tds[2].textContent.trim(), tds[3].textContent.trim(), r.dataset.sentence];
+    })
+  );
+  const csv = lines.map(r => r.map(c => '"' + c.replace(/"/g,'""') + '"').join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\uFEFF'+csv], {type:'text/csv'}));
+  a.download = 'kwic_{{ keyword }}.csv';
+  a.click();
+}
+</script>
+{% endblock %}

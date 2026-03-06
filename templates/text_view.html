@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% block title %}{{ text.title }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4 class="mb-0">{{ text.title }}</h4>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('export', text_id=text.id, fmt='csv') }}" class="btn btn-outline-secondary btn-sm">Export CSV</a>
+    <a href="{{ url_for('export', text_id=text.id, fmt='json') }}" class="btn btn-outline-secondary btn-sm">Export JSON</a>
+    <a href="{{ url_for('text_edit', text_id=text.id) }}" class="btn btn-outline-secondary btn-sm">Edit</a>
+    <form method="POST" action="{{ url_for('text_delete', text_id=text.id) }}"
+          onsubmit="return confirm('Delete this text?')">
+      <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+    </form>
+  </div>
+</div>
+
+<!-- Stats -->
+<div class="row g-3 mb-4">
+  {% for label, val in [
+    ('Total words', text.total_words),
+    ('Unique forms', text.unique_words),
+    ('Unique lemmas', text.unique_lemmas),
+    ('Sentences', text.total_sentences)
+  ] %}
+  <div class="col-6 col-sm-3">
+    <div class="card text-center">
+      <div class="card-body py-2">
+        <h5 class="mb-0">{{ val }}</h5>
+        <small class="text-muted">{{ label }}</small>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="row g-4">
+  <!-- Word dictionary -->
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <strong>Word Dictionary ({{ words|length }} entries)</strong>
+      </div>
+      <!-- Filter bar -->
+      <div class="card-body border-bottom py-2">
+        <form method="GET" class="d-flex gap-2 flex-wrap">
+          <input type="text" name="search" class="form-control form-control-sm"
+                 style="max-width:180px" placeholder="Search..." value="{{ search }}">
+          <select name="sort" class="form-select form-select-sm" style="max-width:130px">
+            <option value="word_form" {% if sort=='word_form' %}selected{% endif %}>Word form</option>
+            <option value="lemma" {% if sort=='lemma' %}selected{% endif %}>Lemma</option>
+            <option value="frequency" {% if sort=='frequency' %}selected{% endif %}>Frequency</option>
+            <option value="pos" {% if sort=='pos' %}selected{% endif %}>POS</option>
+          </select>
+          <select name="order" class="form-select form-select-sm" style="max-width:100px">
+            <option value="asc" {% if order=='asc' %}selected{% endif %}>Asc</option>
+            <option value="desc" {% if order=='desc' %}selected{% endif %}>Desc</option>
+          </select>
+          <button type="submit" class="btn btn-sm btn-primary">Apply</button>
+          {% if search %}<a href="{{ url_for('text_view', text_id=text.id) }}" class="btn btn-sm btn-outline-secondary">Clear</a>{% endif %}
+        </form>
+      </div>
+      <div class="table-responsive" style="max-height:480px;overflow-y:auto">
+        <table class="table table-hover mb-0">
+          <thead style="position:sticky;top:0">
+            <tr><th>#</th><th>Word form</th><th>Lemma</th><th>POS</th><th>Freq</th><th></th></tr>
+          </thead>
+          <tbody>
+          {% for w in words %}
+          <tr>
+            <td class="text-muted small">{{ loop.index }}</td>
+            <td><code>{{ w.word_form }}</code></td>
+            <td><code class="text-primary">{{ w.lemma }}</code></td>
+            <td><span class="badge-pos">{{ w.pos or '—' }}</span></td>
+            <td><strong>{{ w.frequency }}</strong></td>
+            <td>
+              <button class="btn btn-outline-secondary btn-sm py-0"
+                      onclick="editPos({{ w.id }}, '{{ w.pos }}')">Edit</button>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="text-center text-muted py-3">No entries found.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Metadata + source text -->
+  <div class="col-lg-4">
+    <div class="card mb-3">
+      <div class="card-header"><strong>Metadata</strong></div>
+      <div class="card-body small">
+        <table class="table table-sm mb-0">
+          <tr><td class="text-muted">File</td><td>{{ text.filename or '—' }}</td></tr>
+          <tr><td class="text-muted">Language</td><td>English</td></tr>
+          <tr><td class="text-muted">Domain</td><td>Music</td></tr>
+          <tr><td class="text-muted">Created</td><td>{{ text.created_at[:16].replace('T',' ') }}</td></tr>
+        </table>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><strong>Source text</strong></div>
+      <div class="card-body" style="max-height:320px;overflow-y:auto;font-size:13px;white-space:pre-wrap">
+        {{ text.content[:2000] }}{% if text.content|length > 2000 %}<span class="text-muted"> [...]</span>{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Edit POS modal -->
+<div class="modal fade" id="posModal" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title">Edit POS tag</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" id="posForm">
+        <div class="modal-body">
+          <select name="pos" id="posSelect" class="form-select">
+            <option value="">— none —</option>
+            <option value="NN">NN — Noun</option>
+            <option value="NNS">NNS — Noun plural</option>
+            <option value="NNP">NNP — Proper noun</option>
+            <option value="VB">VB — Verb base</option>
+            <option value="VBD">VBD — Verb past</option>
+            <option value="VBG">VBG — Verb gerund</option>
+            <option value="VBN">VBN — Verb past participle</option>
+            <option value="VBP">VBP — Verb present</option>
+            <option value="VBZ">VBZ — Verb 3rd person</option>
+            <option value="JJ">JJ — Adjective</option>
+            <option value="RB">RB — Adverb</option>
+            <option value="IN">IN — Preposition</option>
+            <option value="DT">DT — Determiner</option>
+            <option value="CC">CC — Conjunction</option>
+            <option value="PRP">PRP — Pronoun</option>
+            <option value="MD">MD — Modal</option>
+          </select>
+          <input type="hidden" name="text_id" value="{{ text.id }}">
+        </div>
+        <div class="modal-footer">
+          <button type="submit" class="btn btn-primary btn-sm">Save</button>
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function editPos(wordId, currentPos) {
+  document.getElementById('posForm').action = '/word/' + wordId + '/edit';
+  document.getElementById('posSelect').value = currentPos || '';
+  new bootstrap.Modal(document.getElementById('posModal')).show();
+}
+</script>
+{% endblock %}

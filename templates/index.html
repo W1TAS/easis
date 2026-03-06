@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Corpus Manager{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4 class="mb-0">Dashboard</h4>
+  <a href="{{ url_for('upload') }}" class="btn btn-primary btn-sm">+ Add Text</a>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-sm-3">
+    <div class="card text-center">
+      <div class="card-body">
+        <h3 class="mb-0">{{ stats.total_texts }}</h3>
+        <small class="text-muted">Texts</small>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-3">
+    <div class="card text-center">
+      <div class="card-body">
+        <h3 class="mb-0">{{ "{:,}".format(stats.total_words) }}</h3>
+        <small class="text-muted">Word tokens</small>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-3">
+    <div class="card text-center">
+      <div class="card-body">
+        <h3 class="mb-0">{{ "{:,}".format(stats.unique_lemmas) }}</h3>
+        <small class="text-muted">Unique lemmas</small>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-3">
+    <div class="card text-center">
+      <div class="card-body">
+        <h3 class="mb-0">{{ idiom_count }}</h3>
+        <small class="text-muted">Idioms in dataset</small>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-header"><strong>Corpus Texts</strong></div>
+      <div class="table-responsive">
+        <table class="table table-hover mb-0">
+          <thead>
+            <tr><th>Title</th><th>Words</th><th>Sentences</th><th>Added</th><th></th></tr>
+          </thead>
+          <tbody>
+          {% for t in texts %}
+          <tr>
+            <td><a href="{{ url_for('text_view', text_id=t.id) }}">{{ t.title }}</a></td>
+            <td>{{ t.total_words }}</td>
+            <td>{{ t.total_sentences }}</td>
+            <td class="text-muted small">{{ t.created_at[:10] }}</td>
+            <td><a href="{{ url_for('text_view', text_id=t.id) }}" class="btn btn-outline-secondary btn-sm">View</a></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" class="text-center text-muted py-3">
+            No texts yet. <a href="{{ url_for('upload') }}">Add the first one.</a>
+          </td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card">
+      <div class="card-header"><strong>Top Lemmas</strong></div>
+      <div class="card-body p-3">
+        {% if top_words %}
+        {% set max_f = top_words[0].total_freq %}
+        {% for w in top_words %}
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <code style="width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ w.lemma }}</code>
+          <div class="progress flex-grow-1" style="height:12px">
+            <div class="progress-bar bg-secondary" style="width:{{ ((w.total_freq/max_f)*100)|int }}%"></div>
+          </div>
+          <small class="text-muted" style="width:28px;text-align:right">{{ w.total_freq }}</small>
+        </div>
+        {% endfor %}
+        {% else %}
+        <p class="text-muted mb-0">No data yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

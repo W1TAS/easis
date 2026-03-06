@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Add Text{% endblock %}
+
+{% block content %}
+<h4 class="mb-3">Add Text to Corpus</h4>
+<div class="row">
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-body">
+        <form method="POST" enctype="multipart/form-data">
+          <div class="mb-3">
+            <label class="form-label">Title <span class="text-muted small">(optional)</span></label>
+            <input type="text" name="title" class="form-control" placeholder="Auto-detected from filename if empty">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Upload file <span class="text-muted small">(.txt, .docx)</span></label>
+            <input type="file" name="file" class="form-control" accept=".txt,.docx,.doc">
+          </div>
+          <div class="text-center text-muted my-2">— or —</div>
+          <div class="mb-3">
+            <label class="form-label">Paste text directly</label>
+            <textarea name="text_content" class="form-control" rows="8"
+              placeholder="Paste English music-related text here..."></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary">Analyze & Add</button>
+          <a href="{{ url_for('index') }}" class="btn btn-outline-secondary ms-2">Cancel</a>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card">
+      <div class="card-header"><strong>What happens on upload</strong></div>
+      <div class="card-body small">
+        <ol class="mb-0">
+          <li class="mb-1"><strong>Tokenization</strong> — text is split into word tokens (NLTK)</li>
+          <li class="mb-1"><strong>POS tagging</strong> — each token gets a Penn Treebank tag (NLTK pos_tag)</li>
+          <li class="mb-1"><strong>Lemmatization</strong> — tokens reduced to base form (WordNetLemmatizer)</li>
+          <li><strong>Frequency count</strong> — how often each word form appears</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

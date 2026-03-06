@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Corpus Overview{% endblock %}
+{% block page_title %}Corpus Overview{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="stat-card">
+      <div class="stat-value">{{ stats.total_texts }}</div>
+      <div class="stat-label">Total Texts</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="stat-card">
+      <div class="stat-value">{{ "{:,}".format(stats.total_words) }}</div>
+      <div class="stat-label">Total Word Tokens</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="stat-card">
+      <div class="stat-value">{{ "{:,}".format(stats.unique_lemmas) }}</div>
+      <div class="stat-label">Unique Lemmas</div>
+    </div>
+  </div>
+</div>
+
+<!-- Texts table -->
+<div class="card mb-4">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span><i class="bi bi-collection me-2"></i>All Texts</span>
+    <a href="{{ url_for('upload') }}" class="btn btn-primary btn-sm">+ Add Text</a>
+  </div>
+  <div class="table-responsive" style="border:none;">
+    <table class="table table-hover mb-0">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Title</th>
+          <th>File</th>
+          <th>Words</th>
+          <th>Unique</th>
+          <th>Lemmas</th>
+          <th>Sentences</th>
+          <th>Created</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for t in texts %}
+      <tr>
+        <td style="color:var(--text-dim);font-family:'Space Mono',monospace;font-size:12px">{{ t.id }}</td>
+        <td>
+          <a href="{{ url_for('text_view', text_id=t.id) }}" style="color:var(--text-bright)">{{ t.title }}</a>
+        </td>
+        <td style="font-size:12px;color:var(--text-dim)">{{ t.filename or '—' }}</td>
+        <td><span class="badge-freq">{{ t.total_words }}</span></td>
+        <td style="color:var(--text-dim)">{{ t.unique_words }}</td>
+        <td style="color:var(--text-dim)">{{ t.unique_lemmas }}</td>
+        <td style="color:var(--text-dim)">{{ t.total_sentences }}</td>
+        <td style="font-size:11px;color:var(--text-dim)">{{ t.created_at[:10] }}</td>
+        <td>
+          <div class="d-flex gap-1">
+            <a href="{{ url_for('text_view', text_id=t.id) }}" class="btn btn-outline-secondary btn-sm">View</a>
+            <a href="{{ url_for('export_csv', text_id=t.id) }}" class="btn btn-outline-secondary btn-sm">CSV</a>
+            <form method="POST" action="{{ url_for('text_delete', text_id=t.id) }}"
+                  onsubmit="return confirm('Delete?')">
+              <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i></button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="9" class="text-center py-4" style="color:var(--text-dim)">No texts yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Top words -->
+<div class="card">
+  <div class="card-header"><i class="bi bi-bar-chart me-2"></i>Top 100 Lemmas (Full Corpus)</div>
+  <div class="table-responsive" style="border:none;max-height:400px;overflow-y:auto;">
+    <table class="table table-hover mb-0">
+      <thead style="position:sticky;top:0;z-index:2;">
+        <tr>
+          <th>#</th>
+          <th>Lemma</th>
+          <th>POS</th>
+          <th>Total Freq</th>
+          <th>In N Texts</th>
+          <th>Bar</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% set max_f = namespace(v=1) %}
+      {% if top_words %}{% set max_f.v = top_words[0].total_freq %}{% endif %}
+      {% for w in top_words %}
+      <tr>
+        <td style="color:var(--text-dim);font-size:11px">{{ loop.index }}</td>
+        <td style="font-family:'Space Mono',monospace;font-size:13px;color:var(--text-bright)">{{ w.lemma }}</td>
+        <td>{% if w.pos %}<span class="badge-pos">{{ w.pos }}</span>{% else %}<span style="color:var(--text-dim)">—</span>{% endif %}</td>
+        <td><span class="badge-freq">{{ w.total_freq }}</span></td>
+        <td style="color:var(--text-dim)">{{ w.in_texts }}</td>
+        <td style="width:120px">
+          <div class="freq-bar"><div class="freq-bar-fill" style="width:{{ [((w.total_freq / max_f.v)*100)|int, 2]|max }}%"></div></div>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

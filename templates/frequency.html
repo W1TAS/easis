@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}Frequency Analysis{% endblock %}
+
+{% block content %}
+<h4 class="mb-3">Frequency Analysis</h4>
+
+<div class="card mb-4">
+  <div class="card-body">
+    <form method="GET" class="row g-2 align-items-end">
+      <div class="col-sm-4">
+        <label class="form-label small">Text</label>
+        <select name="text_id" class="form-select">
+          <option value="">Entire corpus</option>
+          {% for t in texts %}
+          <option value="{{ t.id }}" {% if text_id_sel|string == t.id|string %}selected{% endif %}>{{ t.title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-sm-3">
+        <label class="form-label small">Filter by POS</label>
+        <select name="pos" class="form-select">
+          <option value="">All</option>
+          {% for p in all_pos %}
+          <option value="{{ p }}" {% if pos_filter == p %}selected{% endif %}>{{ p }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-sm-2">
+        <label class="form-label small">Top N</label>
+        <select name="limit" class="form-select">
+          {% for n in [25,50,100,200] %}
+          <option value="{{ n }}" {% if limit==n %}selected{% endif %}>{{ n }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-sm-2">
+        <button type="submit" class="btn btn-primary w-100">Apply</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% if selected_text %}
+<div class="row g-3 mb-4">
+  {% for label, val in [
+    ('Total words', selected_text.total_words),
+    ('Unique forms', selected_text.unique_words),
+    ('Unique lemmas', selected_text.unique_lemmas),
+    ('Sentences', selected_text.total_sentences)
+  ] %}
+  <div class="col-6 col-sm-3">
+    <div class="card text-center">
+      <div class="card-body py-2">
+        <h5 class="mb-0">{{ val }}</h5>
+        <small class="text-muted">{{ label }}</small>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <strong>
+      {% if selected_text %}Word forms — {{ selected_text.title }}{% else %}Lemma frequencies — corpus{% endif %}
+      ({{ words|length }})
+    </strong>
+    <button class="btn btn-outline-secondary btn-sm" onclick="exportCSV()">Export CSV</button>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0" id="freqTable">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>{% if selected_text %}Word form{% else %}Lemma{% endif %}</th>
+          {% if selected_text %}<th>Lemma</th>{% endif %}
+          <th>POS</th>
+          <th>Frequency</th>
+          <th style="width:160px">Bar</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% set max_f = namespace(v=1) %}
+      {% if words %}
+        {% set first = words[0] %}
+        {% set max_f.v = (first.frequency if first.frequency is defined else first.total_freq)|int %}
+      {% endif %}
+      {% for w in words %}
+      {% set freq = (w.frequency if w.frequency is defined else w.total_freq)|int %}
+      <tr>
+        <td class="text-muted small">{{ loop.index }}</td>
+        <td><code>{% if selected_text %}{{ w.word_form }}{% else %}{{ w.lemma }}{% endif %}</code></td>
+        {% if selected_text %}<td><code class="text-primary">{{ w.lemma }}</code></td>{% endif %}
+        <td><span class="badge-pos">{{ w.pos or '—' }}</span></td>
+        <td><strong>{{ freq }}</strong></td>
+        <td>
+          <div class="progress" style="height:10px">
+            <div class="progress-bar bg-secondary" style="width:{{ ((freq/max_f.v)*100)|int }}%"></div>
+          </div>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="text-center text-muted py-3">No data.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function exportCSV() {
+  const ths = [...document.querySelectorAll('#freqTable thead th')].map(h => h.textContent.trim()).slice(0,-1);
+  const rows = [...document.querySelectorAll('#freqTable tbody tr')].map(r =>
+    [...r.querySelectorAll('td')].slice(0,-1).map(td => td.textContent.trim())
+  );
+  const csv = [ths,...rows].map(r=>r.map(c=>'"'+c.replace(/"/g,'""')+'"').join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\uFEFF'+csv], {type:'text/csv'}));
+  a.download = 'frequency.csv'; a.click();
+}
+</script>
+{% endblock %}
