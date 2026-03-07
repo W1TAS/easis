@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Search: {{ query }}{% endblock %}
+
+{% block content %}
+<h4 class="mb-1">Search results</h4>
+<p class="text-muted mb-4">
+  Query: <strong>"{{ query }}"</strong>
+  {% if query %}
+    — {{ text_results|length }} text(s), {{ word_results|length }} word entries
+  {% endif %}
+</p>
+
+{% if not query %}
+<div class="card">
+  <div class="card-body">
+    <form method="GET" class="d-flex gap-2">
+      <input type="text" name="q" class="form-control" placeholder="Enter substring to search..." autofocus>
+      <button type="submit" class="btn btn-primary">Search</button>
+    </form>
+  </div>
+</div>
+
+{% elif not text_results and not word_results %}
+<div class="alert alert-secondary">
+  Nothing found for <strong>"{{ query }}"</strong>.
+</div>
+
+{% else %}
+
+{# ── 1. Matches in text content ── #}
+{% if text_results %}
+<h5 class="mb-3">Found in texts</h5>
+{% for r in text_results %}
+<div class="card mb-3">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <div>
+      <a href="{{ url_for('text_view', text_id=r.text_id) }}" class="fw-bold">{{ r.text_title }}</a>
+      <span class="text-muted small ms-2">{{ r.count }} occurrence(s)</span>
+    </div>
+    <a href="{{ url_for('text_view', text_id=r.text_id) }}" class="btn btn-outline-secondary btn-sm">
+      Open document →
+    </a>
+  </div>
+  <ul class="list-group list-group-flush">
+    {% for occ in r.occurrences %}
+    <li class="list-group-item small font-monospace" style="white-space:pre-wrap">
+      {{ occ.snippet | replace(query, '<mark>' ~ query ~ '</mark>') | safe }}
+    </li>
+    {% endfor %}
+    {% if r.count > r.occurrences|length %}
+    <li class="list-group-item small text-muted">
+      … and {{ r.count - r.occurrences|length }} more occurrences.
+      <a href="{{ url_for('text_view', text_id=r.text_id) }}">Open document</a> to see all.
+    </li>
+    {% endif %}
+  </ul>
+</div>
+{% endfor %}
+{% endif %}
+
+{# ── 2. Matches in word dictionary ── #}
+{% if word_results %}
+<h5 class="mt-4 mb-3">Found in word dictionary</h5>
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead>
+        <tr>
+          <th>Word form</th>
+          <th>Lemma</th>
+          <th>POS</th>
+          <th>Frequency</th>
+          <th>Document</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for w in word_results %}
+      <tr>
+        <td>
+          <code>{{ w.word_form | replace(query, '<mark>' ~ query ~ '</mark>') | safe }}</code>
+        </td>
+        <td>
+          <code class="text-primary">{{ w.lemma | replace(query, '<mark>' ~ query ~ '</mark>') | safe }}</code>
+        </td>
+        <td><span class="badge-pos">{{ w.pos or '—' }}</span></td>
+        <td><strong>{{ w.frequency }}</strong></td>
+        <td>
+          <a href="{{ url_for('text_view', text_id=w.text_id) }}">{{ w.text_title }}</a>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% endif %}
+{% endblock %}
