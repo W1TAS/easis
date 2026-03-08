@@ -1,0 +1,9 @@
+services:
+  corpus:
+    build: .
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./data:/corpus/data
+
+

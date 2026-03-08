@@ -1,0 +1,36 @@
+# Виртуальное окружение
+venv/
+env/
+.env/
+.venv/
+
+# Кеши Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.coverage
+
+# Git
+.git/
+.gitignore
+
+# Данные (они будут через volumes, не в образе)
+data/
+*.db
+*.sqlite
+
+# Настройки IDE
+.vscode/
+.idea/
+*.swp
+
+# Docker файлы (необязательно)
+Dockerfile
+docker-compose.yml
+.dockerignore
+
+# Системные файлы
+.DS_Store
+Thumbs.db
